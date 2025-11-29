@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Adexora Link → Show Ad</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: #f7f8fb;
+      margin: 0;
+      padding: 20px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 6px 24px rgba(20,20,50,0.06);
+      padding: 22px;
+    }
+
+    h1 { font-size: 18px; margin: 0 0 10px; }
+    p { margin: 0 0 16px; color: #444; font-size: 14px; }
+
+    .link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: #0b5cff;
+      color: white;
+      text-decoration: none;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      user-select: none;
+    }
+
+    .link-btn[aria-disabled="true"] {
+      opacity: 0.6;
+      pointer-events: none;
+      cursor: default;
+    }
+
+    .status {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #666;
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: rgba(255,255,255,0.95);
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h1>লিংকে ট্যাপ করে অ্যাড দেখান</h1>
+    <p>নীচের লিংকে ট্যাপ করলে Adexora অ্যাড চালবে — দেখানো সফল হলে আপনার রিওয়ার্ড লজিক এখানে চলে যাবে।</p>
+
+    <!-- এই হলো "লিংক" — আপনি এটাকে anchor বা বাটন যেভাবেই চান সেট করুন -->
+    <button id="adLink" class="link-btn" aria-disabled="false" type="button">
+      <span id="btnLabel">অ্যাড দেখুন</span>
+      <!-- লোডিং হলেই স্পিনার দেখবে -->
+      <span id="btnSpinner" style="display:none" class="spinner" aria-hidden="true"></span>
+    </button>
+
+    <div id="status" class="status" aria-live="polite">প্রস্তুত — ট্যাপ করুন।</div>
+  </div>
+
+  <!-- Adexora SDK (আপনি আগের মতোই ব্যবহার করুন) -->
+  <script src="https://adexora.com/cdn/ads.js?id=656" async></script>
+
+  <script>
+    (function () {
+      const adLink = document.getElementById('adLink');
+      const status = document.getElementById('status');
+      const btnLabel = document.getElementById('btnLabel');
+      const btnSpinner = document.getElementById('btnSpinner');
+
+      // UI helper: বোতাম disable/enable
+      function setLoading(loading) {
+        adLink.setAttribute('aria-disabled', String(!!loading));
+        if (loading) {
+          btnSpinner.style.display = 'inline-block';
+          btnLabel.textContent = 'লোড হচ্ছে...';
+        } else {
+          btnSpinner.style.display = 'none';
+          btnLabel.textContent = 'অ্যাড দেখুন';
+        }
+      }
+
+      // রিওয়ার্ড লজিক — এটা আপনার প্রোজেক্ট অনুযায়ী বদলান
+      function giveReward() {
+        // উদাহরণ: server-side কল করে ব্যালান্স আপডেট করতে পারেন
+        // fetch('/api/give-reward', { method: 'POST', body: JSON.stringify({ userId: ... }) })
+        console.log('Reward: ইউজারকে রিওয়ার্ড দেওয়া হলো (উদাহরণ)।');
+        status.textContent = 'অ্যাড সম্পন্ন — রিওয়ার্ড দেওয়া হলো!';
+      }
+
+      // Error handling
+      function handleError(err) {
+        console.error('Adexora error:', err);
+        status.textContent = 'অ্যাড চালাতে সমস্যা হয়েছে। পুনরায় চেষ্টা করুন।';
+      }
+
+      // Click / Tap কীভাবে কাজ করবে
+      async function onAdLinkClick(e) {
+        e.preventDefault();
+
+        // যদি showAdexora না থাকে, SDK লোড হয়নি বা অন্য সমস্যা
+        if (typeof window.showAdexora !== 'function') {
+          status.textContent = 'অ্যাড SDK লোড হয়নি এখনও। কিছুক্ষণ পর চেষ্টা করুন।';
+          return;
+        }
+
+        setLoading(true);
+        status.textContent = 'অ্যাড খোলা হচ্ছে...';
+
+        try {
+          // window.showAdexora() একটি Promise রিটার্ন করে বলে ধরে নেওয়া হচ্ছে
+          await window.showAdexora();
+          // যদি Promise resolve হয় -> ইউজার অ্যাড দেখেছে এবং আপনার রিওয়ার্ড দেয়া যায়
+          giveReward();
+        } catch (err) {
+          // Promise reject হলে এখানে ধরা হবে
+          handleError(err);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      // Attach both click and touchstart to improve responsiveness on mobile
+      adLink.addEventListener('click', onAdLinkClick);
+      adLink.addEventListener('touchstart', function (e) {
+        // touchstart এ preventDefault করলে dbl-event avoid করতে সাবধানে use করবেন
+        // আমরা এখানে শুধু দ্রুত UI response দেবার জন্য ব্যবহার করছি (ডিফল্ট ন্যাভিগেশন ব্লক না করে)
+        // বা আপনি চাইলে এটাকে আলাদা করে না রাখতে পারেন।
+      }, { passive: true });
+
+      // Optional: SDK লোড স্টেট মনিটর (অনেক SDK window property দিলে চেক করতে পারেন)
+      // এখানে আমরা wait করে 5 সেকেন্ড পর্যন্ত showAdexora আগমনের জন্য চেষ্টা করেছি (উদাহরণ)
+      (function waitForSDK(timeoutMs = 5000) {
+        if (typeof window.showAdexora === 'function') {
+          status.textContent = 'SDK লোড হয়েছে — প্রস্তুত।';
+          return;
+        }
+        const start = Date.now();
+        const iv = setInterval(() => {
+          if (typeof window.showAdexora === 'function') {
+            clearInterval(iv);
+            status.textContent = 'SDK লোড হয়েছে — প্রস্তুত।';
+            return;
+          }
+          if (Date.now() - start > timeoutMs) {
+            clearInterval(iv);
+            status.textContent = 'SDK লোড হয়নি — নেটওয়ার্ক চেক করুন।';
+          }
+        }, 250);
+      })();
+
+    })();
+  </script>
+</body>
+</html>
